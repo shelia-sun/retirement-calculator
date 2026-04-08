@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企业职工退休年龄及缴费年限测算工具</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏢 企业职工退休年龄及缴费年限测算工具</h1>
+            <p class="subtitle">基于《渐进式延迟法定退休年龄和调整最低缴费年限政策》自动测算</p>
+            <p class="policy-ref">政策依据：自2025年1月1日起实施延迟退休，自2030年1月1日起逐步提高最低缴费年限至20年</p>
+        </header>
+
+        <main>
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="single">单人测算</button>
+                <button class="tab-btn" data-tab="batch">批量计算</button>
+            </div>
+
+            <!-- 单人测算 -->
+            <div id="single-tab" class="tab-content active">
+                <div class="form-container">
+                    <form id="single-form">
+                        <div class="form-group">
+                            <label for="birthdate">出生日期 *</label>
+                            <input type="date" id="birthdate" name="birthdate" required>
+                            <div class="hint">用于计算退休年龄</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>性别 *</label>
+                            <div class="radio-group">
+                                <label class="radio-label">
+                                    <input type="radio" name="gender" value="male" checked> 男职工
+                                </label>
+                                <label class="radio-label">
+                                    <input type="radio" name="gender" value="female"> 女职工
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group" id="female-category-group">
+                            <label>女职工原法定退休年龄 *</label>
+                            <div class="radio-group">
+                                <label class="radio-label">
+                                    <input type="radio" name="femaleCategory" value="55" checked> 55周岁（干部/管理岗位）
+                                </label>
+                                <label class="radio-label">
+                                    <input type="radio" name="femaleCategory" value="50"> 50周岁（工人/生产岗位）
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="workdate">参加工作日期 *</label>
+                            <input type="date" id="workdate" name="workdate" required>
+                            <div class="hint">默认为开始缴纳社保日期，具体请以实际缴纳社保期限为准</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="elastic">弹性退休选择</label>
+                            <select id="elastic" name="elastic">
+                                <option value="0">不提前也不延迟（按法定退休年龄退休）</option>
+                                <option value="-1">提前1年退休</option>
+                                <option value="-2">提前2年退休</option>
+                                <option value="-3">提前3年退休</option>
+                                <option value="1">延迟1年退休</option>
+                                <option value="2">延迟2年退休</option>
+                                <option value="3">延迟3年退休</option>
+                            </select>
+                            <div class="hint">弹性退休需符合政策规定：提前不超过3年，延迟不超过3年</div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">开始测算</button>
+                            <button type="button" class="btn btn-secondary" id="reset-form">清空重置</button>
+                        </div>
+                    </form>
+
+                    <div id="result-container" class="hidden">
+                        <h2>📋 测算结果</h2>
+                        <div class="result-grid">
+                            <div class="result-card">
+                                <div class="result-label">法定退休年龄</div>
+                                <div class="result-value" id="result-retirement-age"></div>
+                            </div>
+                            <div class="result-card">
+                                <div class="result-label">法定退休日期</div>
+                                <div class="result-value" id="result-retirement-date"></div>
+                            </div>
+                            <div class="result-card">
+                                <div class="result-label">实际退休年龄</div>
+                                <div class="result-value" id="result-actual-age"></div>
+                                <div class="result-note">（含弹性退休）</div>
+                            </div>
+                            <div class="result-card">
+                                <div class="result-label">实际退休日期</div>
+                                <div class="result-value" id="result-actual-date"></div>
+                                <div class="result-note">（含弹性退休）</div>
+                            </div>
+                            <div class="result-card">
+                                <div class="result-label">最低缴费年限要求</div>
+                                <div class="result-value" id="result-min-years"></div>
+                            </div>
+                            <div class="result-card">
+                                <div class="result-label">实际缴费年限</div>
+                                <div class="result-value" id="result-actual-years"></div>
+                            </div>
+                            <div class="result-card full-width">
+                                <div class="result-label">补缴建议</div>
+                                <div class="result-value" id="result-supplement"></div>
+                            </div>
+                        </div>
+
+                        <div class="policy-summary">
+                            <h3>📜 政策计算说明</h3>
+                            <div class="policy-details">
+                                <p><strong>延迟退休政策：</strong>自2025年1月1日起，男职工和原55周岁退休女职工每4个月延迟1个月，逐步延迟至63/58周岁；原50周岁退休女职工每2个月延迟1个月，逐步延迟至55周岁。</p>
+                                <p><strong>最低缴费年限：</strong>自2030年1月1日起，从15年逐步提高至20年，每年提高6个月。</p>
+                                <p><strong>弹性退休：</strong>职工可自愿选择提前或延迟退休，最长不超过3年。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量计算 -->
+            <div id="batch-tab" class="tab-content">
+                <div class="batch-container">
+                    <div class="batch-instructions">
+                        <h3>📁 批量计算说明</h3>
+                        <p>1. 下载<a href="#" id="download-template">批量计算模板（Excel）</a>，填写员工信息</p>
+                        <p>2. 上传填写好的Excel文件（支持.xlsx、.xls格式）</p>
+                        <p>3. 系统自动计算所有员工的退休信息</p>
+                        <p>4. 下载包含详细测算结果的Excel报告</p>
+                        
+                        <div class="template-structure">
+                            <h4>模板字段说明：</h4>
+                            <ul>
+                                <li><strong>姓名</strong>：员工姓名（可选）</li>
+                                <li><strong>出生日期</strong>：格式如 1990-05-15</li>
+                                <li><strong>性别</strong>：填写"男"或"女"</li>
+                                <li><strong>女职工类别</strong>：女职工填写"50"或"55"，男职工留空</li>
+                                <li><strong>参加工作日期</strong>：格式如 2010-08-01（默认为开始缴纳社保日期，具体请以实际缴纳社保期限为准）</li>
+                                <li><strong>弹性退休选择</strong>：填写数字，如-2（提前2年）、0（不提前不延迟）、3（延迟3年）</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="upload-section">
+                        <div class="form-group">
+                            <label for="file-input">上传Excel文件</label>
+                            <input type="file" id="file-input" accept=".xlsx,.xls">
+                            <div class="hint">请确保文件格式正确，不超过100条记录</div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-primary" id="calculate-batch">开始批量计算</button>
+                            <button type="button" class="btn btn-secondary" id="clear-batch">清空</button>
+                        </div>
+                    </div>
+
+                    <div id="batch-result" class="hidden">
+                        <h3>📊 批量计算结果</h3>
+                        <div class="batch-summary">
+                            <p>共处理 <span id="batch-count">0</span> 条记录，其中 <span id="batch-success">0</span> 条成功，<span id="batch-error">0</span> 条失败</p>
+                        </div>
+
+                        <div class="result-table-container">
+                            <table id="batch-result-table">
+                                <thead>
+                                    <tr>
+                                        <th>姓名</th>
+                                        <th>退休年龄</th>
+                                        <th>退休日期</th>
+                                        <th>最低缴费年限</th>
+                                        <th>实际缴费年限</th>
+                                        <th>补缴建议</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- 结果将动态插入 -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="batch-actions">
+                            <button type="button" class="btn btn-primary" id="download-excel">📥 下载Excel报告</button>
+                            <button type="button" class="btn btn-secondary" id="download-errors">下载错误报告</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>© 2026 企业职工退休测算工具 | 基于国家最新社保政策开发</p>
+            <p class="disclaimer">本测算结果仅供参考，具体退休待遇以当地社保经办机构核定为准</p>
+        </footer>
+    </div>
+
+    <script src="calculator.js"></script>
+</body>
+</html>
